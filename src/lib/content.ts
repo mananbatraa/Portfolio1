@@ -36,7 +36,9 @@ export const skills = [
     group: "Machine learning",
     items: ["Scikit-learn", "XGBoost", "TensorFlow", "PyTorch", "Pandas", "NumPy", "Feature engineering", "Recommendation systems"],
   },
-  { group: "Backend & data", items: ["FastAPI", "Kafka", "Redis", "MongoDB", "PostgreSQL", "Docker", "Cadence"] },
+  { group: "Backend & data", items: ["FastAPI", "gRPC", "Kafka", "NATS", "Redis", "PostgreSQL", "MongoDB", "Cadence"] },
+  { group: "Distributed & infra", items: ["Raft", "CRDTs (Yjs)", "Docker", "Kubernetes", "Helm", "OpenTelemetry", "GitHub Actions"] },
+  { group: "Security", items: ["OAuth 2.0 + PKCE", "JWT", "WebAuthn / passkeys", "TOTP 2FA", "RBAC"] },
   { group: "Frontend & tools", items: ["React", "Next.js", "Prometheus", "Grafana", "Power BI", "UiPath", "Git"] },
 ];
 
@@ -113,11 +115,23 @@ export const experience: Job[] = [
   },
 ];
 
+export type ProjectCategory = "ai" | "systems" | "backend";
+
+// The filter chips above the project grid, in order.
+export const projectCategories: { id: ProjectCategory; label: string }[] = [
+  { id: "ai", label: "AI" },
+  { id: "systems", label: "Distributed systems" },
+  { id: "backend", label: "Backend & infra" },
+];
+
 type Project = {
   name: string;
+  category: ProjectCategory;
   stack: string[];
   summary: string;
   href: string;
+  // One measured number from the repo, shown on the card.
+  stat?: { value: string; label: string };
   // Live demo URL. Empty string shows a "coming soon" note; leave the key out to show nothing.
   demo?: string;
   // Short context line under the title, e.g. for team projects.
@@ -128,7 +142,96 @@ type Project = {
 
 export const projects: Project[] = [
   {
+    name: "Raft KV Store",
+    category: "systems",
+    stack: ["Go", "Raft", "Prometheus", "Grafana"],
+    summary:
+      "A distributed key-value store on my own Raft: pre-vote, snapshots, membership changes, leadership transfer and linearizable reads. A linearizability checker runs on every test, and a 500k-op benchmark finished with zero errors.",
+    href: "https://github.com/mananbatraa/raft-kv-store",
+    stat: { value: "24.4k", label: "reads/s with leader leases, 2x ReadIndex" },
+  },
+  {
+    name: "RateLimiter",
+    category: "backend",
+    stack: ["Go", "Redis", "Lua", "gRPC", "Prometheus"],
+    summary:
+      "A distributed rate limiter that any number of replicas share through one Redis. Three algorithms, per-route YAML rules, gRPC interceptors and per-client tiers. If Redis goes down, each replica keeps limiting on its own.",
+    href: "https://github.com/mananbatraa/ratelimiter",
+    stat: { value: "~30 µs", label: "per decision, one atomic Lua script" },
+  },
+  {
+    name: "Order Pipeline",
+    category: "systems",
+    stack: ["Go", "NATS JetStream", "PostgreSQL", "OpenTelemetry"],
+    summary:
+      "Four services handle an order through a saga with compensations. A transactional outbox means no event is lost, retries back off, and failures land in a dead-letter queue you can replay from the dashboard. One trace follows each order end to end.",
+    href: "https://github.com/mananbatraa/event-order-pipeline",
+    stat: { value: "4.3x", label: "throughput from order-keyed workers" },
+  },
+  {
+    name: "Hybrid RAG Search",
+    category: "ai",
+    stack: ["Python", "BM25", "Qdrant", "FastAPI", "Claude API"],
+    summary:
+      "Search that fuses keyword and embedding results, reranks them and streams cited answers. It comes with its own eval harness, so every change is measured on recall, nDCG and faithfulness instead of guessed.",
+    href: "https://github.com/mananbatraa/hybrid-rag-search",
+    stat: { value: "0.729", label: "nDCG@10 on SciFact, beating dense and BM25" },
+  },
+  {
+    name: "Secure Auth & File Share",
+    category: "backend",
+    stack: ["FastAPI", "PostgreSQL", "Redis", "S3", "WebAuthn"],
+    summary:
+      "Auth done properly: rotating refresh tokens with reuse detection, OAuth with PKCE, TOTP 2FA, passkeys and instant sign-out per device. Files go to S3 behind short-lived presigned URLs and expiring share links.",
+    href: "https://github.com/mananbatraa/secure-auth-file-share",
+    stat: { value: "399", label: "tests at 99% coverage" },
+  },
+  {
+    name: "Double-Entry Ledger",
+    category: "backend",
+    stack: ["Python", "FastAPI", "PostgreSQL", "Prometheus"],
+    summary:
+      "A payments-style ledger where every entry balances and nothing is ever edited. Idempotency keys, signed webhooks through an outbox, and bank statement reconciliation. Property-based tests caught a real double-spend bug before it shipped.",
+    href: "https://github.com/mananbatraa/double-entry-ledger-api",
+    stat: { value: "262", label: "tests, all against real Postgres" },
+  },
+  {
+    name: "OTel Observability Stack",
+    category: "backend",
+    stack: ["Go", "OpenTelemetry", "Grafana", "Kubernetes", "Helm"],
+    summary:
+      "Microservices wired for traces, metrics and logs, with tail sampling, SLO burn-rate alerts and generated Grafana dashboards. A Helm chart deploys it all, and CI spins it up in Kubernetes to check it works.",
+    href: "https://github.com/mananbatraa/otel-observability-stack",
+    stat: { value: "+123 µs", label: "tracing cost on a 3-service checkout" },
+  },
+  {
+    name: "Collab Whiteboard",
+    category: "systems",
+    stack: ["React", "TypeScript", "Yjs", "WebSockets", "Node.js"],
+    summary:
+      "A multiplayer whiteboard built on CRDTs. Live cursors, per-user undo, rotation, snapping, view-only links and version history. Boards survive a server restart.",
+    href: "https://github.com/mananbatraa/realtime-collab-whiteboard",
+    stat: { value: "~1 ms", label: "for an edit to reach everyone in the room" },
+  },
+  {
+    name: "AI Meeting Notes",
+    category: "ai",
+    stack: ["Python", "faster-whisper", "Claude API", "React"],
+    summary:
+      "Upload a recording, get a summary, the decisions and action items with owners and real due dates. Every item links back to the line in the transcript, and a grounding check flags anything the model made up.",
+    href: "https://github.com/mananbatraa/ai-meeting-notes",
+  },
+  {
+    name: "code-to-docs",
+    category: "ai",
+    stack: ["Python", "tree-sitter", "Claude API", "GitHub Actions"],
+    summary:
+      "A GitHub Action that keeps an API reference in sync with your code. The parser writes the signatures and Claude writes the prose, so it can't document a function that doesn't exist. Only changed files cost tokens.",
+    href: "https://github.com/mananbatraa/code-to-docs-action",
+  },
+  {
     name: "ResearchPilot",
+    category: "ai",
     stack: ["LangGraph", "Gemini", "FastAPI", "React", "TypeScript"],
     summary:
       "Four agents split the work. One searches the web, one weighs the evidence, one fact-checks it against the sources, and one writes the report. Every claim links back to where it came from.",
@@ -137,6 +240,7 @@ export const projects: Project[] = [
   },
   {
     name: "Code Repair Agent",
+    category: "ai",
     stack: ["Python", "AST", "Claude API", "Pytest"],
     summary:
       "Scans Python code for common bugs and security holes. Simple ones get rule-based fixes, and Claude takes the rest. Every AI patch is checked against the file before it goes in the report, and it never touches your code.",
@@ -144,6 +248,7 @@ export const projects: Project[] = [
   },
   {
     name: "Step Cards",
+    category: "ai",
     note: "Team project for the North America AI Challenge 2026. I built the school and work mode UI.",
     stack: ["React", "TypeScript", "TanStack Start", "Supabase", "Groq"],
     summary:
@@ -154,21 +259,24 @@ export const projects: Project[] = [
   },
   {
     name: "AnomalyScan",
+    category: "systems",
     stack: ["Go", "Kafka", "MongoDB", "Prometheus", "Grafana"],
     summary: "Streams data in through Kafka, scores it with an ML model to catch anomalies as they happen, and shows it all in Grafana.",
-    href: "",
+    href: "https://github.com/mananbatraa/Anamoly-Detection",
   },
   {
     name: "LiveRank",
+    category: "systems",
     stack: ["Python", "Kafka", "Redis", "MongoDB"],
     summary: "A live leaderboard. Scores come in over Kafka, Redis sorted sets do the ranking, and MongoDB keeps the record.",
-    href: "",
+    href: "https://github.com/mananbatraa/LiveRank",
   },
   {
     name: "OptiQueue",
+    category: "systems",
     stack: ["Go", "Uber Cadence"],
     summary: "A task queue on Uber Cadence that schedules work by priority, dependencies and free resources.",
-    href: "",
+    href: "https://github.com/mananbatraa/Queue-Job-Golang-workflow",
   },
 ];
 
