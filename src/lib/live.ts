@@ -25,6 +25,19 @@ export function useNow(ms = 1000) {
   return now;
 }
 
+/** The year the site was built. Identical on the server and in the browser bundle. */
+export const BUILD_YEAR = Number(process.env.BUILD_YEAR) || 2026;
+
+/**
+ * The visitor's current year. The first render uses BUILD_YEAR so it matches the prerendered
+ * HTML, then it switches to the real year. Without this, every page throws React hydration
+ * errors (#425/#418/#423) from January 1 until the next deploy.
+ */
+export function useYear() {
+  const now = useNow(60 * 60 * 1000);
+  return now ? now.getFullYear() : BUILD_YEAR;
+}
+
 /** Hour (0-23) and minute in Tempe for a given instant. */
 export function tempeParts(d: Date) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: TEMPE_TZ, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(d);
@@ -69,6 +82,25 @@ export function ago(from: Date, now: Date) {
   const h = Math.floor(m / 60);
   if (h < 48) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
+}
+
+/**
+ * "Dec 14" for the day `back` days before `now`, in the visitor's calendar. Steps by calendar
+ * day rather than 24h, so a daylight-saving change can't skip or repeat a label.
+ */
+export function dayLabel(now: Date, back: number) {
+  const d = new Date(now);
+  d.setDate(d.getDate() - back);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** Whole years from `from` to `to`, like an age: June 2023 to January 2027 is 3, not 4. */
+export function fullYearsBetween(from: Date, to: Date) {
+  let years = to.getFullYear() - from.getFullYear();
+  const anniversary = new Date(from);
+  anniversary.setFullYear(from.getFullYear() + years);
+  if (anniversary > to) years--;
+  return Math.max(0, years);
 }
 
 /** Fetch JSON once per tab session, so reloads don't burn GitHub's 60 requests/hour limit. */

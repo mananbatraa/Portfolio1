@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import FadeIn from "@/components/motion/FadeIn";
 import SectionHeading from "@/components/motion/SectionHeading";
-import { GITHUB_USER, ago, cachedJson, useNow } from "@/lib/live";
+import { GITHUB_USER, ago, cachedJson, dayLabel, fullYearsBetween, useNow } from "@/lib/live";
 
 type GhEvent = {
   id: string;
@@ -91,7 +91,7 @@ export default function LiveGitHub() {
   const peak = Math.max(1, ...days);
   const total = days.reduce((a, b) => a + b, 0);
   const activeDays = days.filter(Boolean).length;
-  const years = user ? new Date().getFullYear() - new Date(user.created_at).getFullYear() : null;
+  const years = user && now ? fullYearsBetween(new Date(user.created_at), now) : null;
 
   return (
     <section id="live" className="px-5 py-24 md:px-16">
@@ -121,7 +121,7 @@ export default function LiveGitHub() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.02, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                 style={{ opacity: c ? 0.35 + 0.65 * (c / peak) : 0.12 }}
-                title={`${c} on ${new Date(Date.now() - (27 - i) * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                title={now ? `${c} on ${dayLabel(now, 27 - i)}` : undefined}
               />
             ))}
           </div>

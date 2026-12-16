@@ -8,6 +8,7 @@ import CursorTrail from "@/components/CursorTrail";
 import Nav from "@/components/Nav";
 import TourGuide from "@/components/mascot/TourGuide";
 import { profile } from "@/lib/content";
+import { useYear } from "@/lib/live";
 
 type Props = {
   // Which side this is: picks the wolf guide's outfit and tour.
@@ -20,6 +21,7 @@ type Props = {
 // colour, a scroll progress bar, the nav, and a hand-off to the other side.
 export default function PageShell({ side, next, children }: Props) {
   const reduce = useReducedMotion();
+  const year = useYear();
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
 
@@ -58,7 +60,7 @@ export default function PageShell({ side, next, children }: Props) {
           </p>
         </Link>
         <div className="mt-10 flex flex-col justify-between gap-4 text-sm text-white/50 sm:flex-row">
-          <p>© {new Date().getFullYear()} {profile.name}</p>
+          <p>© {year} {profile.name}</p>
           <ul className="flex gap-6">
             {[
               ["Email", `mailto:${profile.email}`],
