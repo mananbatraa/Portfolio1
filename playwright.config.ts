@@ -7,6 +7,8 @@ const PORT = Number(process.env.PORT ?? 3210);
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
+  // The WebGL globe and laptop render in software on CI runners, so pages load slowly there.
+  timeout: 90_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",

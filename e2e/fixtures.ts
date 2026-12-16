@@ -52,5 +52,20 @@ export function collectErrors(page: Page) {
   return errors;
 }
 
+/**
+ * Resolves once React has hydrated the page: hydrated DOM nodes carry a `__reactFiber` key.
+ * Waiting on this instead of "networkidle" keeps the WebGL pages fast on GPU-less CI runners.
+ */
+export async function waitForHydration(page: Page, selector = "footer, main, body > div") {
+  await page.waitForFunction(
+    (sel) => {
+      const el = document.querySelector(sel);
+      return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber"));
+    },
+    selector,
+    { timeout: 60_000 },
+  );
+}
+
 export const test = base;
 export { expect };

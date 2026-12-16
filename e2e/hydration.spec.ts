@@ -1,4 +1,4 @@
-import { NOW, collectErrors, expect, stubNetwork, test } from "./fixtures";
+import { NOW, collectErrors, expect, stubNetwork, test, waitForHydration } from "./fixtures";
 
 // The pages are prerendered at build time, but visitors arrive on later days, in other
 // years and from every time zone. Each of these clocks must hydrate without React errors.
@@ -25,8 +25,8 @@ for (const clock of CLOCKS) {
         await page.clock.install({ time: clock.time });
         await stubNetwork(page);
         const errors = collectErrors(page);
-        await page.goto(route);
-        await page.waitForLoadState("networkidle");
+        await page.goto(route, { waitUntil: "load" });
+        await waitForHydration(page);
         // Give effects and the first timers a moment to run after hydration.
         await page.clock.runFor(2000);
         expect(errors, errors.join("\n")).toEqual([]);
