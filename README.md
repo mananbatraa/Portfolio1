@@ -11,6 +11,20 @@ npm install
 npm run dev
 ```
 
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test          # next build, then the Playwright suite against `next start`
+```
+
+CI (`.github/workflows/ci.yml`) runs all of these on every push and pull request.
+
+The Playwright suite (`e2e/`) runs against the production build, because that is where hydration mismatches become hard React errors. The pages are prerendered once at build time, so it fakes the browser clock and time zone (a later day, the visitor's New Year in Kolkata while the build is still in the old year, a year later in New York) and fails on any React error on `/`, `/professional` and `/personal`. It also checks the GitHub feed with stubbed API responses: the activity list, day-bar labels, the rate-limited fallback, and the per-tab cache that keeps visitors under GitHub's 60 requests/hour.
+
+Rule for new components: never read the clock (`new Date()`, `Date.now()`) while rendering. Use `useNow()` or `useYear()` from `src/lib/live.ts`, which render a build-time value first and the real one after hydration.
+
 ## How the hero works
 
 - `src/components/LaptopStage.tsx` builds the laptop from simple meshes and maps scroll progress onto six acts: deconstruct, reassemble, orbit, bridge, detail (camera push into the keyboard) and reveal.
