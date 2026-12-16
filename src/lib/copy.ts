@@ -73,6 +73,9 @@ export const hints = {
   shuffleWall: "Shuffle the wall ↻",
   openToWork: "Open to full-time roles",
   viewCode: "View on GitHub →",
+  liveDemo: "Live demo →",
+  allProjects: "All",
+  projectFilter: "Filter projects",
 };
 
 // Search and link-preview text for each page.
