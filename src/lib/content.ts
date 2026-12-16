@@ -205,6 +205,33 @@ export const projects: Project[] = [
     stat: { value: "+123 µs", label: "tracing cost on a 3-service checkout" },
   },
   {
+    name: "mcr",
+    note: "A minimal container runtime",
+    category: "systems",
+    stack: ["Go", "Linux namespaces", "cgroups v2", "seccomp", "OCI"],
+    summary:
+      "Docker's core, from scratch. It pulls OCI images from a registry, builds an overlayfs root, and runs them in their own namespaces with cgroup limits, a seccomp filter, user namespaces, exec and bridge networking with published ports.",
+    href: "https://github.com/mananbatraa/mini-container-runtime",
+    stat: { value: "~15 ms", label: "to run a container, no Docker or runc underneath" },
+  },
+  {
+    name: "Offline-First Sync",
+    category: "systems",
+    stack: ["TypeScript", "React", "IndexedDB", "Service Workers", "Node.js"],
+    summary:
+      "A task app that works fully offline and syncs across devices. Edits merge per field on hybrid logical clocks, version vectors tell real conflicts from normal edits, and notes are a text CRDT, so two offline devices both keep their changes.",
+    href: "https://github.com/mananbatraa/offline-first-sync-pwa",
+    stat: { value: "21x", label: "less data for a new device to catch up" },
+  },
+  {
+    name: "Issue Triage Agent",
+    category: "ai",
+    stack: ["Python", "Claude API", "GitHub Actions", "GitHub Apps"],
+    summary:
+      "Triages new GitHub issues with Claude: labels, priority, duplicates and questions for the reporter. For simple bugs it opens a draft fix PR, but only after the patch passes guardrails and the test suite. The model never writes to GitHub itself.",
+    href: "https://github.com/mananbatraa/issue-triage-agent",
+  },
+  {
     name: "Collab Whiteboard",
     category: "systems",
     stack: ["React", "TypeScript", "Yjs", "WebSockets", "Node.js"],
