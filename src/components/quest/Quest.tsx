@@ -180,6 +180,7 @@ export default function Quest({ onClose }: { onClose: () => void }) {
         transition={{ type: "spring", stiffness: 120, damping: 14, delay: 0.15 }}
       >
         <WolfMascot
+          when="now"
           className="h-72 w-56 md:h-[26rem] md:w-80"
           outfit={outfit}
           action={wolfAction}
