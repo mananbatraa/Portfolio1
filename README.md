@@ -23,7 +23,20 @@ CI (`.github/workflows/ci.yml`) runs all of these on every push and pull request
 
 The Playwright suite (`e2e/`) runs against the production build, because that is where hydration mismatches become hard React errors. The pages are prerendered once at build time, so it fakes the browser clock and time zone (a later day, the visitor's New Year in Kolkata while the build is still in the old year, a year later in New York) and fails on any React error on `/`, `/professional` and `/personal`. It also checks the GitHub feed with stubbed API responses: the activity list, day-bar labels, the rate-limited fallback, and the per-tab cache that keeps visitors under GitHub's 60 requests/hour.
 
+`e2e/webgl.spec.ts` covers the 3D scenes: with WebGL unavailable, with a context that fails after the check, and with a three.js download that fails, every page must still work. It also checks that three.js waits for the page's load event and that the globe waits until the visitor is near it.
+
 Rule for new components: never read the clock (`new Date()`, `Date.now()`) while rendering. Use `useNow()` or `useYear()` from `src/lib/live.ts`, which render a build-time value first and the real one after hydration.
+
+## 3D scenes
+
+Wolfie and the flight globe are decoration, so they go through `src/components/three/Scene3D.tsx`, which:
+
+- asks once whether the browser has WebGL 2 (off when hardware acceleration is disabled, on some work laptops, and in hardened browsers) and skips the three.js download if not;
+- starts a scene `now`, when the page is `idle` after loading, or when it is `near` the viewport;
+- catches a scene that fails to download or start, so it can't take the page down;
+- shows a flat drawing instead: `FlatWolf` (SVG) or `FlatGlobe` (the route on a still globe, with the same stops to tap).
+
+Rule for new scenes: render them inside `<Scene3D>` with a `fallback`, and import them with `next/dynamic`.
 
 ## How the hero works
 

@@ -378,7 +378,8 @@ export default function GlobeScene(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "100px" });
+    // Entries can arrive in a batch, oldest first; only the newest says where we are now.
+    const io = new IntersectionObserver((entries) => setVisible(entries[entries.length - 1].isIntersecting), { rootMargin: "100px" });
     if (wrap.current) io.observe(wrap.current);
     return () => io.disconnect();
   }, []);

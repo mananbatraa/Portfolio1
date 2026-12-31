@@ -2,20 +2,20 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import FadeIn from "@/components/motion/FadeIn";
 import SectionHeading from "@/components/motion/SectionHeading";
+import Scene3D from "@/components/three/Scene3D";
 import { flight } from "@/lib/personal";
 import { useSideColors } from "@/lib/use-side-colors";
 import { cn } from "@/lib/utils";
 import { globe, headings } from "@/lib/copy";
 
-// WebGL only runs in the browser, and the globe loads once the page is up.
-const GlobeScene = dynamic(() => import("@/components/personal/GlobeScene"), {
-  ssr: false,
-  loading: () => <div className="absolute inset-0 m-auto aspect-square w-3/4 animate-pulse rounded-full bg-white/[0.04]" />,
-});
+const Placeholder = () => <div className="absolute inset-0 m-auto aspect-square w-3/4 animate-pulse rounded-full bg-white/[0.04]" />;
 
+// WebGL only runs in the browser, and the globe loads when it is about to scroll into view.
+const GlobeScene = dynamic(() => import("@/components/personal/GlobeScene"), { ssr: false, loading: Placeholder });
+const FlatGlobe = dynamic(() => import("@/components/personal/FlatGlobe"), { ssr: false, loading: Placeholder });
 
 // Great-circle distance in km.
 function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
@@ -35,6 +35,12 @@ export default function FlightGlobe() {
   const [replay, setReplay] = useState(0);
   const [leg, setLeg] = useState(0);
   const landed = leg >= legs.length;
+  // Without WebGL the route is a still drawing: nothing flies, so the trip reads as finished.
+  const [still, setStill] = useState(false);
+  const onStill = useCallback(() => {
+    setStill(true);
+    setLeg(legs.length);
+  }, []);
   const flying = focus === null && !calm && !landed;
 
   return (
@@ -86,13 +92,15 @@ export default function FlightGlobe() {
               }}
               className="rounded-full bg-side px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:shadow-[0_0_24px_rgb(var(--accent)/0.6)]"
             >
-              {calm ? globe.showRoute : globe.replay}
+              {calm || still ? globe.showRoute : globe.replay}
             </button>
           </div>
         </div>
 
         <FadeIn className="relative mx-auto aspect-square w-full max-w-[640px]">
-          <GlobeScene stops={flight} accent={accent} focus={focus} replay={replay} calm={calm} onLeg={setLeg} />
+          <Scene3D when="near" pending={<Placeholder />} fallback={<FlatGlobe stops={flight} focus={focus} onReady={onStill} />}>
+            <GlobeScene stops={flight} accent={accent} focus={focus} replay={replay} calm={calm} onLeg={setLeg} />
+          </Scene3D>
           <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
           <AnimatePresence mode="wait">
             {focus === null && (flying || landed) && (
