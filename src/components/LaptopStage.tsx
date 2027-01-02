@@ -112,7 +112,7 @@ function Laptop({ reduced }: { reduced: boolean }) {
   const screen = useRef<THREE.Group>(null);
   const chip = useRef<THREE.MeshStandardMaterial>(null);
   const lookAt = useMemo(() => new THREE.Vector3(), []);
-  const screenTexture = useMemo(makeScreenTexture, []);
+  const screenTexture = useMemo(() => makeScreenTexture(), []);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {

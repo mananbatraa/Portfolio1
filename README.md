@@ -2,9 +2,11 @@
 
 A scroll-driven portfolio. A 3D laptop sits behind the page and comes apart, rebuilds, orbits and zooms as you scroll. Each of the six sections rides one act of that animation. An intro scrambles the name into "PORTFOLIO" on every page load.
 
-Built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Framer Motion and Three.js (react-three-fiber).
+Built with Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS, Framer Motion and Three.js (react-three-fiber).
 
 ## Run it
+
+Needs Node 20.9 or newer.
 
 ```bash
 npm install
@@ -24,6 +26,10 @@ CI (`.github/workflows/ci.yml`) runs all of these on every push and pull request
 The Playwright suite (`e2e/`) runs against the production build, because that is where hydration mismatches become hard React errors. The pages are prerendered once at build time, so it fakes the browser clock and time zone (a later day, the visitor's New Year in Kolkata while the build is still in the old year, a year later in New York) and fails on any React error on `/`, `/professional` and `/personal`. It also checks the GitHub feed with stubbed API responses: the activity list, day-bar labels, the rate-limited fallback, and the per-tab cache that keeps visitors under GitHub's 60 requests/hour.
 
 `e2e/webgl.spec.ts` covers the 3D scenes: with WebGL unavailable, with a context that fails after the check, and with a three.js download that fails, every page must still work. It also checks that three.js waits for the page's load event and that the globe waits until the visitor is near it.
+
+`e2e/landing.spec.ts` covers the way in: the intro plays once per load and not for visitors who prefer less motion, the answer leads to the right side, Wolfie remembers being muted or sent away, and switching sides jumps to the top of the new page.
+
+Rule for values only the browser knows (window width, saved settings, motion preference): use the hooks in `src/lib/browser-state.ts` instead of setting state in an effect. They keep the prerendered HTML matching, and ESLint rejects the effect version.
 
 Rule for new components: never read the clock (`new Date()`, `Date.now()`) while rendering. Use `useNow()` or `useYear()` from `src/lib/live.ts`, which render a build-time value first and the real one after hydration.
 
