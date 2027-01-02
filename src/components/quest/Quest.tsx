@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import WolfMascot from "@/components/mascot/WolfMascot";
 import { quest, wolf } from "@/lib/copy";
+import { useTypewriter } from "@/lib/use-typewriter";
 
 type Path = "personal" | "professional";
 
@@ -34,29 +35,6 @@ function readLast(): Path | null {
   }
 }
 
-// Types a line out one character at a time. Calling `finish` shows it in full at once.
-function useTypewriter(text: string, speed = 28, instant = false) {
-  const [count, setCount] = useState(instant ? text.length : 0);
-  useEffect(() => {
-    if (instant) {
-      setCount(text.length);
-      return;
-    }
-    setCount(0);
-    const id = setInterval(() => {
-      setCount((c) => {
-        if (c >= text.length) {
-          clearInterval(id);
-          return c;
-        }
-        return c + 1;
-      });
-    }, speed);
-    return () => clearInterval(id);
-  }, [text, speed, instant]);
-  return { shown: text.slice(0, count), done: count >= text.length, finish: () => setCount(text.length) };
-}
-
 // The story-mode scene after the intro: Manan's wolf assistant walks in, talks in an RPG dialogue box,
 // and asks the visitor why they're here. The answer routes to that side of the site.
 export default function Quest({ onClose }: { onClose: () => void }) {
@@ -77,7 +55,7 @@ export default function Quest({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<(typeof CHOICES)[number] | null>(null);
   const [focus, setFocus] = useState(() => Math.max(0, CHOICES.findIndex((c) => c.id === last)));
   const text = picked ? picked.reply : lines[step];
-  const { shown, done, finish } = useTypewriter(text, 26, reduce);
+  const { shown, done, finish } = useTypewriter(text, { instant: reduce });
   const asking = !picked && step === lines.length - 1 && done;
 
   // The wolf previews the outfit for whichever side is in focus, and points at it.

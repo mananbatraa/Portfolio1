@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Quest from "@/components/quest/Quest";
+import { useBrowserValue, usePrefersReducedMotion } from "@/lib/browser-state";
 import { navState } from "@/lib/nav-state";
 import { useSideColors } from "@/lib/use-side-colors";
 
@@ -23,39 +24,37 @@ export const useIntroDone = () => useContext(IntroContext);
 // Plays on every page load: the name rises in, scrambles into "PORTFOLIO",
 // then a curtain lifts to reveal the page. The laptop frames buffer underneath.
 export default function Intro({ children }: { children: ReactNode }) {
-  const [phase, setPhase] = useState<Phase>("name");
+  const [timed, setTimed] = useState<Phase>("name");
   const accent = useSideColors("professional").accent;
   const [text, setText] = useState(FROM);
   // Read at first render, before any effect marks the app as mounted.
   const [arrivedInApp] = useState(() => navState.mounted);
-  // The story-mode "why are you here?" scene: the landing page's only content.
-  const [quest, setQuest] = useState(false);
-  const closeQuest = useCallback(() => setQuest(false), []);
+  // The name animation plays once per load, and not for visitors who prefer less motion.
+  const reduce = usePrefersReducedMotion();
+  const played = useBrowserValue(() => playedThisLoad, false);
+  const skip = arrivedInApp || reduce || played;
+  const phase: Phase = skip ? "done" : timed;
+  const done = phase === "done";
+  // The story-mode "why are you here?" scene: the landing page's only content, so it opens
+  // as soon as the intro is out of the way.
+  const [questClosed, setQuestClosed] = useState(false);
+  const closeQuest = useCallback(() => setQuestClosed(true), []);
 
   useEffect(() => {
-    if (playedThisLoad || arrivedInApp) {
-      // The name animation plays once per load, but the question is the whole landing page.
-      setPhase("done");
-      setQuest(true);
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (skip) {
       playedThisLoad = true;
-      setPhase("done");
-      setQuest(true);
       return;
     }
     document.documentElement.style.overflow = "hidden";
     window.scrollTo(0, 0);
     const timers = [
-      setTimeout(() => setPhase("scramble"), 1300),
-      setTimeout(() => setPhase("word"), 2400),
-      setTimeout(() => setPhase("reveal"), 3200),
+      setTimeout(() => setTimed("scramble"), 1300),
+      setTimeout(() => setTimed("word"), 2400),
+      setTimeout(() => setTimed("reveal"), 3200),
       setTimeout(() => {
         // Marked at the end, not the start, so React's dev double-mount still plays it.
         playedThisLoad = true;
-        setPhase("done");
-        setQuest(true);
+        setTimed("done");
         document.documentElement.style.overflow = "";
       }, 4100),
     ];
@@ -63,7 +62,7 @@ export default function Intro({ children }: { children: ReactNode }) {
       timers.forEach(clearTimeout);
       document.documentElement.style.overflow = "";
     };
-  }, [arrivedInApp]);
+  }, [skip]);
 
   // Letters cycle through random glyphs and lock into the target left to right.
   useEffect(() => {
@@ -86,8 +85,6 @@ export default function Intro({ children }: { children: ReactNode }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [phase]);
-
-  const done = phase === "done";
 
   return (
     <IntroContext.Provider value={done}>
@@ -127,7 +124,7 @@ export default function Intro({ children }: { children: ReactNode }) {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>{quest && <Quest key="quest" onClose={closeQuest} />}</AnimatePresence>
+      <AnimatePresence>{done && !questClosed && <Quest key="quest" onClose={closeQuest} />}</AnimatePresence>
     </IntroContext.Provider>
   );
 }

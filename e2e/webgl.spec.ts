@@ -22,7 +22,7 @@ function trackScripts(page: Page) {
   page.on("response", async (r) => {
     if (r.request().resourceType() === "script") sizes.push((await r.body().catch(() => Buffer.alloc(0))).length);
   });
-  // three.js is by far the largest chunk (about 680 KB before compression).
+  // three.js is by far the largest chunk (about 880 KB before compression).
   return { hasThree: () => sizes.some((s) => s > 400_000) };
 }
 

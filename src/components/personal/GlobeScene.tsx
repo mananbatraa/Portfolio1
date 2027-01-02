@@ -171,8 +171,6 @@ function World({ stops, accent, focus, replay, calm, onLeg }: Props) {
   const now = useNow(30_000);
   const mood = now ? tempeMood(tempeParts(now).hour) : "working";
   const asleep = mood === "asleep";
-  const awake = useRef(true);
-  awake.current = !asleep;
   const tmp = useMemo(
     () => ({
       v: new THREE.Vector3(),
@@ -290,7 +288,7 @@ function World({ stops, accent, focus, replay, calm, onLeg }: Props) {
     // Hide the bubble when Tempe turns to the far side, since HTML is not occluded by the planet.
     const homeFacing = upW.dot(tmp.side.copy(state.camera.position).normalize());
     if (bubble.current) bubble.current.style.opacity = pop >= 1 && homeFacing > 0.15 ? "1" : "0";
-    const wants = pop > 0 && sinceLanding < 4 && awake.current ? "wave" : "idle";
+    const wants = pop > 0 && sinceLanding < 4 && !asleep ? "wave" : "idle";
     if (wolfAction.current !== wants) {
       wolfAction.current = wants;
       setAction(wolfAction.current);

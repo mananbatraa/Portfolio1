@@ -2,7 +2,7 @@
 
 import { Decal, Outlines } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ComponentProps, type RefObject, type ReactNode } from "react";
 import * as THREE from "three";
 
 // Manan as a chibi techie wolf. Every shape is drawn in code (lathe profiles, painted fur
@@ -27,7 +27,7 @@ export type WolfProps = {
   /** Turns off the bobbing, wagging and spin for visitors who prefer reduced motion. */
   calm?: boolean;
   /** Drag-to-spin state written by the stage; the wolf turns by `angle` on top of his own moves. */
-  userSpin?: MutableRefObject<UserSpin>;
+  spinRef?: RefObject<UserSpin>;
 };
 
 export type UserSpin = { angle: number; vel: number; dragging: boolean; releasedAt: number };
@@ -100,7 +100,7 @@ function Part({
   mat,
   outline = true,
   ...rest
-}: { children?: ReactNode; mat: THREE.Material; outline?: boolean } & JSX.IntrinsicElements["mesh"]) {
+}: { children?: ReactNode; mat: THREE.Material; outline?: boolean } & ComponentProps<"mesh">) {
   return (
     <mesh material={mat} {...rest}>
       {children}
@@ -344,7 +344,7 @@ function Shoe({ side, t, g }: { side: 1 | -1; t: Toon; g: ReturnType<typeof useG
 
 type ArmRefs = { shoulder: THREE.Group | null; elbow: THREE.Group | null; finger: THREE.Mesh | null };
 
-function Arm({ side, t, g, refs }: { side: 1 | -1; t: Toon; g: ReturnType<typeof useGeometry>; refs: ArmRefs }) {
+function Arm({ side, t, g, armRef }: { side: 1 | -1; t: Toon; g: ReturnType<typeof useGeometry>; armRef: RefObject<ArmRefs> }) {
   const sleeve = (outfit: Outfit, len: number) => (
     <Part
       geometry={g.sleeve}
@@ -357,10 +357,10 @@ function Arm({ side, t, g, refs }: { side: 1 | -1; t: Toon; g: ReturnType<typeof
     </Part>
   );
   return (
-    <group ref={(o) => void (refs.shoulder = o)} position={[side * 0.35, 1.2, 0]}>
+    <group ref={(o) => void (armRef.current.shoulder = o)} position={[side * 0.35, 1.2, 0]}>
       {sleeve("personal", 1)}
       {sleeve("professional", 1)}
-      <group ref={(o) => void (refs.elbow = o)} position={[0, -0.3, 0]}>
+      <group ref={(o) => void (armRef.current.elbow = o)} position={[0, -0.3, 0]}>
         <group position-y={0.02}>
           {sleeve("personal", 0.7)}
           {sleeve("professional", 0.7)}
@@ -378,7 +378,7 @@ function Arm({ side, t, g, refs }: { side: 1 | -1; t: Toon; g: ReturnType<typeof
         <Part position={[-side * 0.075, -0.27, 0.04]} scale={0.04} mat={t.get("furLight")}>
           <sphereGeometry args={[1, 12, 10]} />
         </Part>
-        <mesh ref={(o) => void (refs.finger = o)} position={[0, -0.42, 0.01]} visible={false} material={t.get("furLight")}>
+        <mesh ref={(o) => void (armRef.current.finger = o)} position={[0, -0.42, 0.01]} visible={false} material={t.get("furLight")}>
           <capsuleGeometry args={[0.032, 0.09, 4, 10]} />
           <Outlines thickness={OUTLINE} color={PALETTE.ink} />
         </mesh>
@@ -389,15 +389,23 @@ function Arm({ side, t, g, refs }: { side: 1 | -1; t: Toon; g: ReturnType<typeof
 
 /* ---------- the wolf ---------- */
 
-export default function Wolf({ outfit, action = "idle", talking = false, pointAt = 0, facing = 1, accent = "#ff8060", calm = false, sleeping = false, userSpin }: WolfProps) {
+/** After the visitor lets go: coast with friction, then turn back to face the front. */
+function coast(spin: UserSpin, dt: number) {
+  spin.angle += spin.vel * dt;
+  spin.vel *= Math.exp(-2.5 * dt);
+  if (Math.abs(spin.vel) < 0.4 && performance.now() - spin.releasedAt > 1500) {
+    spin.vel = 0;
+    spin.angle = damp(spin.angle, Math.round(spin.angle / TAU) * TAU, 3, dt);
+  }
+}
+
+export default function Wolf({ outfit, action = "idle", talking = false, pointAt = 0, facing = 1, accent = "#ff8060", calm = false, sleeping = false, spinRef }: WolfProps) {
   const t = useToon();
   const g = useGeometry();
   const headTex = useHeadTexture();
   const logo = useLogoTexture(accent);
   const suit = useSuitTexture();
 
-  const props = useRef({ outfit, action, talking, pointAt, facing, calm, sleeping });
-  props.current = { outfit, action, talking, pointAt, facing, calm, sleeping };
   const legs = useRef<THREE.Group[]>([]);
 
   const root = useRef<THREE.Group>(null);
@@ -410,8 +418,8 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
   const jaw = useRef<THREE.Group>(null);
   const tail = useRef<THREE.Group>(null);
   const ears = useRef<THREE.Group[]>([]);
-  const armR = useRef<ArmRefs>({ shoulder: null, elbow: null, finger: null }).current;
-  const armL = useRef<ArmRefs>({ shoulder: null, elbow: null, finger: null }).current;
+  const armR = useRef<ArmRefs>({ shoulder: null, elbow: null, finger: null });
+  const armL = useRef<ArmRefs>({ shoulder: null, elbow: null, finger: null });
 
   const anim = useRef({ shown: outfit, spinFrom: -1, spinTo: outfit, mouth: 0, turn: 0, look: new THREE.Vector2() });
   const outfitParts = useRef<THREE.Object3D[] | null>(null);
@@ -427,7 +435,7 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
 
   useFrame((state, dt) => {
     if (!root.current) return;
-    const p = props.current;
+    const p = { outfit, action, talking, pointAt, facing, calm, sleeping };
     const a = anim.current;
     const time = state.clock.elapsedTime;
     dt = Math.min(dt, 0.05);
@@ -464,16 +472,8 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
 
     const turn = walking ? p.facing * 1.15 : pointing ? p.pointAt * 0.25 : 0;
     a.turn = damp(a.turn, turn, 6, dt);
-    // Spun by the visitor: coast with friction, then turn back to face the front.
-    const us = userSpin?.current;
-    if (us && !us.dragging) {
-      us.angle += us.vel * dt;
-      us.vel *= Math.exp(-2.5 * dt);
-      if (Math.abs(us.vel) < 0.4 && performance.now() - us.releasedAt > 1500) {
-        us.vel = 0;
-        us.angle = damp(us.angle, Math.round(us.angle / TAU) * TAU, 3, dt);
-      }
-    }
+    const us = spinRef?.current;
+    if (us && !us.dragging) coast(us, dt);
     root.current.rotation.y = spin + a.turn + (us ? us.angle : 0);
     // Walk cycle: legs swing from the hip, a bounce on every step.
     const stride = walking ? Math.sin(time * 11) : 0;
@@ -526,15 +526,15 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
       rx = -stride * 0.5;
       rElbow = 0.2;
     }
-    armR.shoulder!.rotation.z = damp(armR.shoulder!.rotation.z, rz, 8, dt);
-    armR.shoulder!.rotation.x = damp(armR.shoulder!.rotation.x, rx, 8, dt);
-    armR.elbow!.rotation.z = damp(armR.elbow!.rotation.z, rElbow, 10, dt);
-    armR.finger!.visible = pointing;
+    armR.current.shoulder!.rotation.z = damp(armR.current.shoulder!.rotation.z, rz, 8, dt);
+    armR.current.shoulder!.rotation.x = damp(armR.current.shoulder!.rotation.x, rx, 8, dt);
+    armR.current.elbow!.rotation.z = damp(armR.current.elbow!.rotation.z, rElbow, 10, dt);
+    armR.current.finger!.visible = pointing;
 
     const gesture = p.talking && !waving ? Math.sin(time * 3.1) * 0.25 * live : 0;
-    armL.shoulder!.rotation.z = damp(armL.shoulder!.rotation.z, -0.3 - Math.abs(gesture) - live * breathe * 0.03, 6, dt);
-    armL.shoulder!.rotation.x = damp(armL.shoulder!.rotation.x, walking ? stride * 0.5 : p.talking ? -0.35 : 0, walking ? 12 : 4, dt);
-    armL.elbow!.rotation.z = damp(armL.elbow!.rotation.z, p.talking ? -0.6 - gesture : -0.12, 6, dt);
+    armL.current.shoulder!.rotation.z = damp(armL.current.shoulder!.rotation.z, -0.3 - Math.abs(gesture) - live * breathe * 0.03, 6, dt);
+    armL.current.shoulder!.rotation.x = damp(armL.current.shoulder!.rotation.x, walking ? stride * 0.5 : p.talking ? -0.35 : 0, walking ? 12 : 4, dt);
+    armL.current.elbow!.rotation.z = damp(armL.current.elbow!.rotation.z, p.talking ? -0.6 - gesture : -0.12, 6, dt);
   });
 
   return (
@@ -605,7 +605,8 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
           {/* Black blazer over a white shirt and black tie. */}
           <group userData={{ outfit: "professional" }}>
             <Part geometry={g.torso} scale={[1, 1, 0.82]} mat={t.get("blazer")}>
-              <Decal position={[0, 1.04, 0.3]} scale={[0.58, 0.58, 0.5]} map={suit} />
+              {/* drei 10 lays decals the other way up from drei 9, hence the half turn. */}
+              <Decal position={[0, 1.04, 0.3]} rotation={Math.PI} scale={[0.58, 0.58, 0.5]} map={suit} />
             </Part>
             {[1, -1].map((s) => (
               <Part key={s} position={[s * 0.07, 1.28, 0.13]} rotation={[0.45, 0, s * 0.75]} mat={t.get("shirt")}>
@@ -618,8 +619,8 @@ export default function Wolf({ outfit, action = "idle", talking = false, pointAt
           </group>
         </group>
 
-        <Arm side={1} t={t} g={g} refs={armR} />
-        <Arm side={-1} t={t} g={g} refs={armL} />
+        <Arm side={1} t={t} g={g} armRef={armR} />
+        <Arm side={-1} t={t} g={g} armRef={armL} />
 
         {/* Head pivots at the neck. */}
         <group ref={head} position={[0, 1.36, 0]}>

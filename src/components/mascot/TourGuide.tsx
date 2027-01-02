@@ -1,35 +1,34 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import WolfMascot from "@/components/mascot/WolfMascot";
+import { useBrowserValue, useViewportWidth } from "@/lib/browser-state";
 import { wolf } from "@/lib/copy";
 import { tours } from "@/lib/tour";
 import { useSideColors } from "@/lib/use-side-colors";
+import { useTypewriter } from "@/lib/use-typewriter";
 
 type Page = keyof typeof tours;
 type Prefs = { hidden: boolean; muted: boolean };
 
 const PREFS_KEY = "mb-tour";
 
-function readPrefs(): Prefs {
+function savedPrefs(): string | null {
   try {
-    const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
+    return localStorage.getItem(PREFS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function parsePrefs(saved: string | null): Prefs {
+  try {
+    const v = JSON.parse(saved ?? "{}");
     return { hidden: !!v.hidden, muted: !!v.muted };
   } catch {
     return { hidden: false, muted: false };
   }
-}
-
-function useTypewriter(text: string, instant: boolean) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    if (instant) return setCount(text.length);
-    setCount(0);
-    const id = setInterval(() => setCount((c) => (c >= text.length ? (clearInterval(id), c) : c + 1)), 24);
-    return () => clearInterval(id);
-  }, [text, instant]);
-  return { shown: text.slice(0, count), done: count >= text.length };
 }
 
 // Manan's wolf assistant walks alongside the page as you scroll. At each section he crosses to his
@@ -38,9 +37,11 @@ export default function TourGuide({ page }: { page: Page }) {
   const rim = useSideColors(page).accent;
   const stops = tours[page];
   const reduce = !!useReducedMotion();
-  const [prefs, setPrefs] = useState<Prefs>({ hidden: false, muted: false });
-  const [ready, setReady] = useState(false);
-  const [vw, setVw] = useState(0);
+  const saved = useBrowserValue(savedPrefs, null);
+  // Kept here as well as in localStorage, which can be full or blocked.
+  const [changed, setChanged] = useState<Prefs | null>(null);
+  const prefs = useMemo(() => changed ?? parsePrefs(saved), [changed, saved]);
+  const vw = useViewportWidth();
   const [active, setActive] = useState(0);
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState(1);
@@ -48,17 +49,8 @@ export default function TourGuide({ page }: { page: Page }) {
   const [bubbleOpen, setBubbleOpen] = useState(false);
   const [walkFor, setWalkFor] = useState(1.4);
 
-  useEffect(() => {
-    setPrefs(readPrefs());
-    const onResize = () => setVw(window.innerWidth);
-    onResize();
-    setReady(true);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
   const savePrefs = (next: Prefs) => {
-    setPrefs(next);
+    setChanged(next);
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(next));
     } catch {}
@@ -104,11 +96,10 @@ export default function TourGuide({ page }: { page: Page }) {
   }, [x, vw, W, reduce]);
 
   // Say the line once he has arrived, then let the bubble go after a while.
-  useEffect(() => {
-    if (walking || said === active) return;
+  if (!walking && said !== active) {
     setSaid(active);
     setBubbleOpen(true);
-  }, [walking, active, said]);
+  }
   const speaking = bubbleOpen && !prefs.muted && !walking;
   useEffect(() => {
     if (!speaking) return;
@@ -116,7 +107,7 @@ export default function TourGuide({ page }: { page: Page }) {
     return () => clearTimeout(t);
   }, [speaking, said, stop.line]);
 
-  const { shown, done } = useTypewriter(speaking ? stop.line : "", reduce);
+  const { shown, done } = useTypewriter(speaking ? stop.line : "", { speed: 24, instant: reduce });
   const action = walking ? "walk" : speaking && active === 0 ? "wave" : speaking ? "point" : "idle";
 
   const replay = useCallback(() => {
@@ -125,7 +116,7 @@ export default function TourGuide({ page }: { page: Page }) {
     requestAnimationFrame(() => setBubbleOpen(true));
   }, [prefs.muted]);
 
-  if (!ready || !vw) return null;
+  if (!vw) return null;
 
   if (prefs.hidden) {
     return (

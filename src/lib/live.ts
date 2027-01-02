@@ -18,9 +18,14 @@ export const GITHUB_USER = "mananbatraa";
 export function useNow(ms = 1000) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), ms);
-    return () => clearInterval(id);
+    const tick = () => setNow(new Date());
+    // The first reading comes right after hydration, in its own render.
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, ms);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [ms]);
   return now;
 }

@@ -4,8 +4,9 @@ import { ContactShadows } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Wolf, { type UserSpin, type WolfProps } from "@/components/mascot/Wolf";
+import { usePrefersReducedMotion } from "@/lib/browser-state";
 
-export type WolfStageProps = Omit<WolfProps, "calm" | "userSpin"> & {
+export type WolfStageProps = Omit<WolfProps, "calm" | "spinRef"> & {
   className?: string;
   /** Rim light colour, usually the page accent. */
   rim?: string;
@@ -15,18 +16,6 @@ export type WolfStageProps = Omit<WolfProps, "calm" | "userSpin"> & {
   pokeable?: boolean;
   label?: string;
 };
-
-function usePrefersReducedMotion() {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduce(mq.matches);
-    const on = () => setReduce(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return reduce;
-}
 
 export default function WolfStage({
   className,
@@ -121,7 +110,7 @@ export default function WolfStage({
         <ambientLight intensity={1.1} />
         <directionalLight position={[2.5, 4, 5]} intensity={2.2} />
         <directionalLight position={[-3, 2.5, -3]} intensity={2.2} color={rim} />
-        <Wolf {...wolf} accent={wolf.accent ?? rim} action={waving ? "wave" : action} calm={calm} userSpin={spin} />
+        <Wolf {...wolf} accent={wolf.accent ?? rim} action={waving ? "wave" : action} calm={calm} spinRef={spin} />
         <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={3.5} blur={2.4} far={1.5} />
       </Canvas>
     </div>
